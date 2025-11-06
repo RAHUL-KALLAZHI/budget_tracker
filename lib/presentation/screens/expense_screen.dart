@@ -61,6 +61,12 @@ class _ExpensesScreenState extends State<ExpensesScreen>
   }
 
   @override
+  void dispose() {
+    _controller.dispose(); // 🧹 Properly clean up the animation controller
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final firestoreService = FirestoreService();
     final size = MediaQuery.sizeOf(context);

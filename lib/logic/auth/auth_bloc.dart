@@ -7,6 +7,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final AuthRepository repository;
 
   AuthBloc(this.repository) : super(AuthInitial()) {
+    on<CheckAuthStatusEvent>((event, emit) async {
+      emit(AuthLoading());
+      try {
+        final user = repository.currentUser;
+        if (user != null) {
+          emit(Authenticated(user));
+        } else {
+          emit(Unauthenticated());
+        }
+      } catch (e) {
+        emit(AuthError(e.toString()));
+      }
+    });
+
     on<SignInWithGoogleEvent>((event, emit) async {
       emit(AuthLoading());
       try {

@@ -10,6 +10,7 @@ import 'data/repositories/expense_repository.dart';
 import 'data/repositories/loan_repository.dart';
 import 'firebase_options.dart';
 import 'logic/auth/auth_bloc.dart';
+import 'logic/auth/auth_event.dart';
 import 'logic/user/user_bloc.dart';
 import 'presentation/screens/dashboard_screen.dart';
 import 'presentation/screens/login_screen.dart';
@@ -30,7 +31,9 @@ class MyApp extends StatelessWidget {
     final loanRepository = LoanRepository(firestore);
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => AuthBloc(authRepo)),
+        BlocProvider(
+          create: (_) => AuthBloc(authRepo)..add(CheckAuthStatusEvent()),
+        ),
         BlocProvider(create: (_) => ExpenseBloc(expenseRepository)),
         BlocProvider(create: (_) => LoanBloc(loanRepository)),
         BlocProvider(create: (_) => UserBloc()),
