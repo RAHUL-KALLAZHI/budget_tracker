@@ -163,7 +163,7 @@ class ReportScreen extends StatelessWidget {
                                                   "Repaid\n₹${totalRepayments.toStringAsFixed(0)}",
                                               titleStyle: GoogleFonts.poppins(
                                                 fontSize: 12,
-                                                color: Colors.white,
+                                                color: Colors.red,
                                                 fontWeight: FontWeight.w600,
                                               ),
                                             ),
@@ -176,7 +176,7 @@ class ReportScreen extends StatelessWidget {
                                                   "Remaining\n₹${(totalInstallments - totalRepayments).toStringAsFixed(0)}",
                                               titleStyle: GoogleFonts.poppins(
                                                 fontSize: 12,
-                                                color: Colors.white,
+                                                color: Colors.blue,
                                                 fontWeight: FontWeight.w600,
                                               ),
                                             ),
