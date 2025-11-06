@@ -13,14 +13,18 @@ class LoansScreen extends StatefulWidget {
   State<LoansScreen> createState() => _LoansScreenState();
 }
 
-class _LoansScreenState extends State<LoansScreen> {
+class _LoansScreenState extends State<LoansScreen>
+    with SingleTickerProviderStateMixin {
   final String groupId = "family123";
 
-  String formatDate(dynamic date) {
-    if (date == null) return "";
-    final dt = date is DateTime ? date : date.toDate();
-    return DateFormat('dd MMM yyyy, hh:mm a').format(dt);
-  }
+  late AnimationController _controller;
+  late Animation<double> _receivedAnim;
+  late Animation<double> _repaidAnim;
+  late Animation<double> _balanceAnim;
+
+  double totalReceived = 0;
+  double totalRepaid = 0;
+  double balance = 0;
 
   @override
   void initState() {
@@ -28,6 +32,53 @@ class _LoansScreenState extends State<LoansScreen> {
     final bloc = context.read<LoanBloc>();
     bloc.add(StartInstallmentStream(groupId));
     bloc.add(StartRepaymentStream(groupId));
+
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+
+    _receivedAnim = Tween<double>(begin: 0, end: 0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    );
+    _repaidAnim = Tween<double>(begin: 0, end: 0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    );
+    _balanceAnim = Tween<double>(begin: 0, end: 0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    );
+  }
+
+  void _animateSummary(
+      double newReceived, double newRepaid, double newBalance) {
+    _receivedAnim =
+        Tween<double>(begin: totalReceived, end: newReceived).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    );
+    _repaidAnim = Tween<double>(begin: totalRepaid, end: newRepaid).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    );
+    _balanceAnim = Tween<double>(begin: balance, end: newBalance).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    );
+
+    _controller.forward(from: 0);
+
+    totalReceived = newReceived;
+    totalRepaid = newRepaid;
+    balance = newBalance;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String formatDate(dynamic date) {
+    if (date == null) return "";
+    final dt = date is DateTime ? date : date.toDate();
+    return DateFormat('dd MMM yyyy, hh:mm a').format(dt);
   }
 
   @override
@@ -117,39 +168,48 @@ class _LoansScreenState extends State<LoansScreen> {
                       return bDate.compareTo(aDate);
                     });
 
-                  final totalReceived = sortedInstallments.fold<double>(
+                  final newReceived = sortedInstallments.fold<double>(
                       0.0, (sum, i) => sum + (i["amount"] ?? 0));
-                  final totalRepaid = sortedRepayments.fold<double>(
+                  final newRepaid = sortedRepayments.fold<double>(
                       0.0, (sum, i) => sum + (i["amount"] ?? 0));
-                  final balance = totalReceived - totalRepaid;
+                  final newBalance = newReceived - newRepaid;
 
-                  return Column(
-                    children: [
-                      // 🟣 Overview Cards
-                      Padding(
-                        padding: EdgeInsets.only(
-                            top: kToolbarHeight + size.height * 0.13,
-                            left: 16,
-                            right: 16),
-                        child: _buildOverviewCards(
-                            totalReceived, totalRepaid, balance),
-                      ),
+                  // Trigger animation when totals change
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    _animateSummary(newReceived, newRepaid, newBalance);
+                  });
 
-                      const SizedBox(height: 10),
-
-                      // 💳 Tabs Content
-                      Expanded(
-                        child: TabBarView(
-                          children: [
-                            _buildLoanList(sortedInstallments, true),
-                            _buildLoanList(sortedRepayments, false),
-                          ],
-                        ),
-                      ),
-                    ],
+                  return AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) {
+                      return Column(
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top: kToolbarHeight + size.height * 0.13,
+                              left: 16,
+                              right: 16,
+                            ),
+                            child: _buildOverviewCards(
+                              _balanceAnim.value,
+                              _receivedAnim.value,
+                              _repaidAnim.value,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Expanded(
+                            child: TabBarView(
+                              children: [
+                                _buildLoanList(sortedInstallments, true),
+                                _buildLoanList(sortedRepayments, false),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   );
                 }
-
                 return const SizedBox();
               },
             ),
@@ -166,55 +226,51 @@ class _LoansScreenState extends State<LoansScreen> {
 
   // 🟣 Overview Section (Top Cards)
   Widget _buildOverviewCards(
-      double totalReceived, double totalRepaid, double balance) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              )
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      double balance, double totalReceived, double totalRepaid) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          )
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Text(
+          //   "Total Balance",
+          //   style: GoogleFonts.poppins(
+          //     color: Colors.black54,
+          //     fontWeight: FontWeight.w500,
+          //     fontSize: 14,
+          //   ),
+          // ),
+          // const SizedBox(height: 6),
+          // Text(
+          //   "₹${balance.toStringAsFixed(2)}",
+          //   style: GoogleFonts.poppins(
+          //     color: Colors.deepPurple,
+          //     fontWeight: FontWeight.bold,
+          //     fontSize: 22,
+          //   ),
+          // ),
+          // const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                "Total Balance",
-                style: GoogleFonts.poppins(
-                    color: Colors.black54,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                "₹${balance.toStringAsFixed(2)}",
-                style: GoogleFonts.poppins(
-                  color: Colors.deepPurple,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 22,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildMiniCard(
-                      "Received", totalReceived, const Color(0xFF7A5CF3)),
-                  _buildMiniCard(
-                      "Repaid", totalRepaid, const Color(0xFF5BB381)),
-                ],
-              ),
+              _buildMiniCard(
+                  "Received", totalReceived, const Color(0xFF7A5CF3)),
+              _buildMiniCard("Repaid", totalRepaid, const Color(0xFF5BB381)),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -287,37 +343,13 @@ class _LoansScreenState extends State<LoansScreen> {
               formatDate(item["date"]),
               style: GoogleFonts.poppins(fontSize: 13, color: Colors.black54),
             ),
-            trailing: PopupMenuButton<String>(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              onSelected: (value) {
-                if (value == 'edit') {
-                  _showEditDialog(context, item['id'], item, isInstallment);
-                } else if (value == 'delete') {
-                  if (isInstallment) {
-                    context
-                        .read<LoanBloc>()
-                        .add(DeleteInstallment(groupId, item['id']));
-                  } else {
-                    context
-                        .read<LoanBloc>()
-                        .add(DeleteRepayment(groupId, item['id']));
-                  }
-                }
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'delete', child: Text('Delete')),
-              ],
-            ),
           ),
         );
       },
     );
   }
 
-  // 🟣 Add Loan Bottom Sheet
+  // 🟣 Add Loan Bottom Sheet (same as before)
   void _showAddLoanDialog(BuildContext context) {
     const groupId = "family123";
     String type = 'installment';
@@ -354,49 +386,6 @@ class _LoansScreenState extends State<LoansScreen> {
     );
   }
 
-  // 🟣 Edit Loan Dialog
-  void _showEditDialog(
-    BuildContext context,
-    String docId,
-    Map<String, dynamic> data,
-    bool isInstallment,
-  ) {
-    final formKey = GlobalKey<FormState>();
-    final amountController =
-        TextEditingController(text: data["amount"].toString());
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return _buildLoanBottomSheet(
-          context,
-          formKey,
-          amountController,
-          isEditing: true,
-          onSave: (_, amount) {
-            final updatedData = {
-              "amount": amount,
-              "date": DateTime.now(),
-            };
-            if (isInstallment) {
-              context
-                  .read<LoanBloc>()
-                  .add(UpdateInstallment(groupId, docId, updatedData));
-            } else {
-              context
-                  .read<LoanBloc>()
-                  .add(UpdateRepayment(groupId, docId, updatedData));
-            }
-            Navigator.pop(context);
-          },
-        );
-      },
-    );
-  }
-
-  // 🔻 Reusable Bottom Sheet
   Widget _buildLoanBottomSheet(
     BuildContext context,
     GlobalKey<FormState> formKey,
@@ -410,8 +399,6 @@ class _LoansScreenState extends State<LoansScreen> {
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.7,
-      minChildSize: 0.5,
-      maxChildSize: 0.9,
       builder: (context, scrollController) {
         return Container(
           padding: EdgeInsets.only(
@@ -423,13 +410,6 @@ class _LoansScreenState extends State<LoansScreen> {
           decoration: const BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black26,
-                blurRadius: 10,
-                offset: Offset(0, -2),
-              ),
-            ],
           ),
           child: StatefulBuilder(
             builder: (context, setState) {

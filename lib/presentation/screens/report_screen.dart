@@ -294,21 +294,36 @@ class ReportScreen extends StatelessWidget {
   }
 
   // 🟣 Summary Item (used in cards)
+  // 🟣 Summary Item (used in cards)
   Widget _summaryItem(String title, double value, Color color) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title,
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: color.withOpacity(0.7),
-              fontWeight: FontWeight.w500,
-            )),
-        const SizedBox(height: 4),
         Text(
-          "₹${value.toStringAsFixed(2)}",
+          title,
           style: GoogleFonts.poppins(
-              fontSize: 16, fontWeight: FontWeight.w700, color: color),
+            fontSize: 13,
+            color: color.withOpacity(0.7),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 4),
+
+        // ✨ Animated Number
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: value),
+          duration: const Duration(milliseconds: 1000),
+          curve: Curves.easeOut,
+          builder: (context, animatedValue, child) {
+            return Text(
+              "₹${animatedValue.toStringAsFixed(2)}",
+              style: GoogleFonts.poppins(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            );
+          },
         ),
       ],
     );
