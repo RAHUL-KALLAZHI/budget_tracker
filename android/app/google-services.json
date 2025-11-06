@@ -1,0 +1,62 @@
+{
+  "project_info": {
+    "project_number": "29779046709",
+    "project_id": "budget-tracker-e5f4a",
+    "storage_bucket": "budget-tracker-e5f4a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:29779046709:android:9f0598745afd19cf761c7c",
+        "android_client_info": {
+          "package_name": "com.example.budget_tracker"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "29779046709-bohb9fk9pm04q7lc8ep1sssaagpj7vii.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.budget_tracker",
+            "certificate_hash": "79ce63be26cc71ee522c8140c56143a4afe26f52"
+          }
+        },
+        {
+          "client_id": "29779046709-vsk00l2gmbp6kjqff7029mqrn20980lg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.budget_tracker",
+            "certificate_hash": "8b10025a06f5bce378be0d40000daac9144ac570"
+          }
+        },
+        {
+          "client_id": "29779046709-g83535cn85jjbqgbnk3ekfcmv4jq48lo.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKYB6boGUx3yO4gJD26uR3xADA8m_i2-s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "29779046709-g83535cn85jjbqgbnk3ekfcmv4jq48lo.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "29779046709-nnf0npng9khjb6go0ad22nokrpt983oj.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.budgetTracker"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
