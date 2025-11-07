@@ -401,6 +401,11 @@ class _ExpensesScreenState extends State<ExpensesScreen>
         TextEditingController(text: existingExpense?['remarks'] ?? '');
     String? selectedSection = existingExpense?['section'];
 
+    // 🗓️ Date setup (prefill existing date if editing)
+    DateTime selectedDate = existingExpense?['date'] is Timestamp
+        ? (existingExpense!['date'] as Timestamp).toDate()
+        : DateTime.now();
+
     final bool isEditing = existingExpense != null;
     final String expenseId = existingExpense?['id'] ?? '';
 
@@ -426,124 +431,176 @@ class _ExpensesScreenState extends State<ExpensesScreen>
                 color: Colors.white,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
               ),
-              child: SingleChildScrollView(
-                controller: scrollController,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        height: 4,
-                        width: 40,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[400],
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    Center(
-                      child: Text(
-                        isEditing ? "Edit Expense" : "Add Expense",
-                        style: GoogleFonts.poppins(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    DropdownButtonFormField<String>(
-                      value: selectedSection,
-                      decoration: const InputDecoration(
-                        labelText: "Select Section",
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.category_outlined),
-                      ),
-                      items: sections
-                          .map(
-                              (s) => DropdownMenuItem(value: s, child: Text(s)))
-                          .toList(),
-                      onChanged: (value) => setState(() {
-                        selectedSection = value;
-                      }),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: amountController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: "Amount",
-                        prefixIcon: Icon(Icons.currency_rupee),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: remarksController,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: "Remarks",
-                        alignLabelWithHint: true,
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.notes_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF7A5CF3),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  return SingleChildScrollView(
+                    controller: scrollController,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: Container(
+                            height: 4,
+                            width: 40,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            decoration: BoxDecoration(
+                              color: Colors.grey[400],
+                              borderRadius: BorderRadius.circular(2),
+                            ),
                           ),
                         ),
-                        onPressed: () {
-                          if (selectedSection == null ||
-                              amountController.text.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content:
-                                      Text("Please fill all required fields")),
-                            );
-                            return;
-                          }
-
-                          final data = {
-                            "section": selectedSection,
-                            "amount":
-                                double.tryParse(amountController.text.trim()) ??
-                                    0.0,
-                            "remarks": remarksController.text.trim(),
-                            "addedBy": "demoUser",
-                            "date": Timestamp.now(),
-                          };
-
-                          if (isEditing) {
-                            context
-                                .read<ExpenseBloc>()
-                                .add(UpdateExpense(groupId, expenseId, data));
-                          } else {
-                            context
-                                .read<ExpenseBloc>()
-                                .add(AddExpense(groupId, data));
-                          }
-
-                          Navigator.pop(context);
-                        },
-                        icon:
-                            Icon(isEditing ? Icons.update : Icons.save_rounded),
-                        label: Text(
-                          isEditing ? "Update Expense" : "Save Expense",
-                          style: const TextStyle(fontSize: 16),
+                        Center(
+                          child: Text(
+                            isEditing ? "Edit Expense" : "Add Expense",
+                            style: GoogleFonts.poppins(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 24),
+
+                        // 🧩 Section Dropdown
+                        DropdownButtonFormField<String>(
+                          value: selectedSection,
+                          decoration: const InputDecoration(
+                            labelText: "Select Section",
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.category_outlined),
+                          ),
+                          items: sections
+                              .map((s) =>
+                                  DropdownMenuItem(value: s, child: Text(s)))
+                              .toList(),
+                          onChanged: (value) => setState(() {
+                            selectedSection = value;
+                          }),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // 💰 Amount Field
+                        TextField(
+                          controller: amountController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: "Amount",
+                            prefixIcon: Icon(Icons.currency_rupee),
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // 🗓️ Date Picker Field
+                        GestureDetector(
+                          onTap: () async {
+                            final pickedDate = await showDatePicker(
+                              context: context,
+                              initialDate: selectedDate,
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2100),
+                            );
+                            if (pickedDate != null) {
+                              setState(() {
+                                selectedDate = pickedDate;
+                              });
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 14, horizontal: 12),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade400),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.calendar_today_outlined,
+                                    color: Colors.deepPurple),
+                                const SizedBox(width: 12),
+                                Text(
+                                  "${selectedDate.day}/${selectedDate.month}/${selectedDate.year}",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 15,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // 📝 Remarks Field
+                        TextField(
+                          controller: remarksController,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            labelText: "Remarks",
+                            alignLabelWithHint: true,
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.notes_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+
+                        // 💾 Save / Update Button
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF7A5CF3),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: () {
+                              if (selectedSection == null ||
+                                  amountController.text.isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          "Please fill all required fields")),
+                                );
+                                return;
+                              }
+
+                              final data = {
+                                "section": selectedSection,
+                                "amount": double.tryParse(
+                                        amountController.text.trim()) ??
+                                    0.0,
+                                "remarks": remarksController.text.trim(),
+                                "addedBy": "demoUser",
+                                "date": Timestamp.fromDate(
+                                    selectedDate), // 🗓️ save picked date
+                              };
+
+                              if (isEditing) {
+                                context.read<ExpenseBloc>().add(
+                                    UpdateExpense(groupId, expenseId, data));
+                              } else {
+                                context.read<ExpenseBloc>().add(
+                                    AddExpense(groupId, data, selectedDate));
+                              }
+
+                              Navigator.pop(context);
+                            },
+                            icon: Icon(
+                                isEditing ? Icons.update : Icons.save_rounded),
+                            label: Text(
+                              isEditing ? "Update Expense" : "Save Expense",
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
             );
           },

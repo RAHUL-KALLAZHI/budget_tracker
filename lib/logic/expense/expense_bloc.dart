@@ -33,7 +33,8 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
 
     on<AddExpense>((event, emit) async {
       try {
-        await expenseRepository.addExpense(event.groupId, event.expense);
+        await expenseRepository.addExpense(
+            event.groupId, event.expense, event.date);
         // No need to reload manually — stream auto-updates
       } catch (e) {
         emit(ExpenseError(e.toString()));

@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -243,24 +244,6 @@ class _LoansScreenState extends State<LoansScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Text(
-          //   "Total Balance",
-          //   style: GoogleFonts.poppins(
-          //     color: Colors.black54,
-          //     fontWeight: FontWeight.w500,
-          //     fontSize: 14,
-          //   ),
-          // ),
-          // const SizedBox(height: 6),
-          // Text(
-          //   "₹${balance.toStringAsFixed(2)}",
-          //   style: GoogleFonts.poppins(
-          //     color: Colors.deepPurple,
-          //     fontWeight: FontWeight.bold,
-          //     fontSize: 22,
-          //   ),
-          // ),
-          // const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -321,6 +304,10 @@ class _LoansScreenState extends State<LoansScreen>
       itemCount: data.length,
       itemBuilder: (context, index) {
         final item = data[index];
+        final amount = item["amount"];
+        final date = item["date"];
+        final id = item["id"];
+
         return Card(
           margin: const EdgeInsets.symmetric(vertical: 6),
           elevation: 3,
@@ -332,7 +319,7 @@ class _LoansScreenState extends State<LoansScreen>
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             title: Text(
-              "₹${item["amount"]}",
+              "₹$amount",
               style: GoogleFonts.poppins(
                 fontWeight: FontWeight.w600,
                 color: Colors.deepPurple,
@@ -340,10 +327,84 @@ class _LoansScreenState extends State<LoansScreen>
               ),
             ),
             subtitle: Text(
-              formatDate(item["date"]),
+              formatDate(date),
               style: GoogleFonts.poppins(fontSize: 13, color: Colors.black54),
             ),
+            trailing: PopupMenuButton<String>(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              onSelected: (value) {
+                if (value == 'edit') {
+                  _showEditLoanDialog(context, id, item, isInstallment);
+                } else if (value == 'delete') {
+                  if (isInstallment) {
+                    context
+                        .read<LoanBloc>()
+                        .add(DeleteInstallment(groupId, id));
+                  } else {
+                    context.read<LoanBloc>().add(DeleteRepayment(groupId, id));
+                  }
+                }
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'edit', child: Text('Edit')),
+                PopupMenuItem(value: 'delete', child: Text('Delete')),
+              ],
+            ),
           ),
+        );
+      },
+    );
+  }
+
+  void _showEditLoanDialog(
+    BuildContext context,
+    String docId,
+    Map<String, dynamic> data,
+    bool isInstallment,
+  ) {
+    final formKey = GlobalKey<FormState>();
+    final amountController =
+        TextEditingController(text: data["amount"].toString());
+
+    // 🗓️ Pre-fill date
+    final selectedDate = ValueNotifier<DateTime>(
+      data["date"] is DateTime
+          ? data["date"]
+          : (data["date"] as Timestamp).toDate(),
+    );
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return _buildLoanBottomSheet(
+          context,
+          formKey,
+          amountController,
+          isEditing: true,
+          type: isInstallment ? "installment" : "repayment",
+          selectedDate: selectedDate,
+          onSave: (selectedType, amount, date) {
+            final updatedData = {
+              "amount": amount,
+              "date": date,
+            };
+
+            if (isInstallment) {
+              context
+                  .read<LoanBloc>()
+                  .add(UpdateInstallment(groupId, docId, updatedData));
+            } else {
+              context
+                  .read<LoanBloc>()
+                  .add(UpdateRepayment(groupId, docId, updatedData));
+            }
+
+            Navigator.pop(context);
+          },
         );
       },
     );
@@ -356,6 +417,9 @@ class _LoansScreenState extends State<LoansScreen>
     final formKey = GlobalKey<FormState>();
     final amountController = TextEditingController();
 
+    // ✅ Use ValueNotifier to hold and react to date changes
+    final selectedDate = ValueNotifier<DateTime>(DateTime.now());
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -367,10 +431,11 @@ class _LoansScreenState extends State<LoansScreen>
           amountController,
           isEditing: false,
           type: type,
-          onSave: (selectedType, amount) {
+          selectedDate: selectedDate,
+          onSave: (selectedType, amount, date) {
             final data = {
               "amount": amount,
-              "date": DateTime.now(),
+              "date": date, // ✅ Correct selected date stored
             };
 
             if (selectedType == 'installment') {
@@ -392,7 +457,8 @@ class _LoansScreenState extends State<LoansScreen>
     TextEditingController controller, {
     bool isEditing = false,
     String type = 'installment',
-    required Function(String type, double amount) onSave,
+    required ValueNotifier<DateTime> selectedDate,
+    required Function(String type, double amount, DateTime date) onSave,
   }) {
     String selectedType = type;
 
@@ -441,6 +507,8 @@ class _LoansScreenState extends State<LoansScreen>
                         ),
                       ),
                       const SizedBox(height: 20),
+
+                      // 🔽 Entry Type Dropdown
                       DropdownButtonFormField<String>(
                         value: selectedType,
                         items: const [
@@ -460,7 +528,10 @@ class _LoansScreenState extends State<LoansScreen>
                           prefixIcon: Icon(Icons.compare_arrows_outlined),
                         ),
                       ),
+
                       const SizedBox(height: 16),
+
+                      // 💰 Amount Field
                       TextFormField(
                         controller: controller,
                         keyboardType: TextInputType.number,
@@ -481,7 +552,55 @@ class _LoansScreenState extends State<LoansScreen>
                           return null;
                         },
                       ),
+
+                      const SizedBox(height: 16),
+
+                      // 🗓️ Date Picker Field
+                      ValueListenableBuilder<DateTime>(
+                        valueListenable: selectedDate,
+                        builder: (context, value, _) {
+                          return GestureDetector(
+                            onTap: () async {
+                              final pickedDate = await showDatePicker(
+                                context: context,
+                                initialDate: value,
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(2100),
+                              );
+                              if (pickedDate != null) {
+                                selectedDate.value =
+                                    pickedDate; // ✅ update correctly
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 14, horizontal: 12),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.grey.shade400),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.calendar_today_outlined,
+                                      color: Colors.deepPurple),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    DateFormat('dd MMM yyyy').format(value),
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 15,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+
                       const SizedBox(height: 24),
+
+                      // 💾 Save / Update Button
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
@@ -503,7 +622,7 @@ class _LoansScreenState extends State<LoansScreen>
                             if (formKey.currentState!.validate()) {
                               final amount =
                                   double.parse(controller.text.trim());
-                              onSave(selectedType, amount);
+                              onSave(selectedType, amount, selectedDate.value);
                             }
                           },
                         ),

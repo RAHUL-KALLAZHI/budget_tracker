@@ -13,7 +13,8 @@ class ExpensesUpdated extends ExpenseEvent {
 class AddExpense extends ExpenseEvent {
   final String groupId;
   final Map<String, dynamic> expense;
-  AddExpense(this.groupId, this.expense);
+  final DateTime date;
+  AddExpense(this.groupId, this.expense, this.date);
 }
 
 class UpdateExpense extends ExpenseEvent {

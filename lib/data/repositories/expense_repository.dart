@@ -25,14 +25,15 @@ class ExpenseRepository {
             }).toList());
   }
 
-  Future<void> addExpense(String groupId, Map<String, dynamic> expense) async {
+  Future<void> addExpense(
+      String groupId, Map<String, dynamic> expense, DateTime date) async {
     await firestore
         .collection("groups")
         .doc(groupId)
         .collection("expenses")
         .add({
       ...expense,
-      "date": DateTime.now(),
+      "date": date,
     });
   }
 
